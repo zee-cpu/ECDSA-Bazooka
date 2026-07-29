@@ -1,5 +1,5 @@
 #include "parser.h"
-#include "secp256k1.h"
+#include "ec.h"
 #include <sstream>
 #include <fstream>
 #include <iostream>
