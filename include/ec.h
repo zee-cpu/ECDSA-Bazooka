@@ -49,4 +49,17 @@ namespace secp256k1 {
     // Check if two points are equal
     bool points_equal(const Point& a, const Point& b);
 
+    // --- Purpose-built verify/decide primitives (libsecp256k1-backed) ---
+
+    // True iff d*G equals the given SEC1-integer pubkey (compressed or
+    // uncompressed). This is the pubkey gate used to accept/reject a
+    // candidate private scalar; d must be in [1, N-1] and the pubkey a
+    // genuine curve point, else false.
+    bool scalar_matches_pubkey(const mpz& d, const mpz& pubkey_mpz);
+
+    // Genuine ECDSA verification of (r,s) under P = d*G on message scalar z.
+    // Malleability-agnostic (a valid high-S signature verifies). Returns
+    // false unless d, r, s are all in [1, N-1] and the equation holds.
+    bool ecdsa_verify(const mpz& d, const mpz& r, const mpz& s, const mpz& z);
+
 } // namespace secp256k1

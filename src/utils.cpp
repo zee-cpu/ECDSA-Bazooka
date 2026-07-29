@@ -1,5 +1,5 @@
 #include "utils.h"
-#include "secp256k1.h"
+#include "ec.h"
 #include <iomanip>
 #include <sstream>
 #include <cmath>
@@ -62,15 +62,10 @@ mpz compute_pubkey(const mpz& d) {
 }
 
 bool verify_pubkey(const mpz& d, const mpz& pubkey_mpz) {
-    if (d <= 0 || d >= SECP256K1_N) return false;
-    if (pubkey_mpz == 0) return false;   // no pubkey to compare against
-
-    auto expected_point = secp256k1::pubkey_to_point(pubkey_mpz);
-    if (!expected_point.has_value()) return false;
-
-    auto computed_point = secp256k1::scalar_mult(d, secp256k1::G);
-
-    return secp256k1::points_equal(computed_point, *expected_point);
+    // The pubkey gate: d*G == pubkey?  Delegated to libsecp256k1's
+    // purpose-built check (pubkey_create + validated parse + serialized
+    // compare), so no hand-rolled curve arithmetic is on the decide path.
+    return secp256k1::scalar_matches_pubkey(d, pubkey_mpz);
 }
 
 double z_score_from_proportion(double observed, double expected, size_t n) {

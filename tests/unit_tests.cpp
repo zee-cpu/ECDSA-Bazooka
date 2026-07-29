@@ -7,7 +7,7 @@
 // full-pipeline coverage.
 #include "types.h"
 #include "utils.h"
-#include "secp256k1.h"
+#include "ec.h"
 #include "verifier.h"
 #include "lattice_solver.h"
 #include "parser.h"
@@ -1297,6 +1297,54 @@ void test_ec_point_arithmetic() {
     check(scalar_mult(N, G).infinity, "n*G == O");
 }
 
+// Independent known-answer vectors for the verify/decide path. The private
+// scalars, uncompressed+compressed pubkeys, and real ECDSA signatures (r,s,z)
+// below were produced OUTSIDE this codebase (python `ecdsa`), so they exercise
+// pubkey derivation, SEC1 parsing, the pubkey gate, and genuine ECDSA
+// verification against an external oracle -- not against our own arithmetic.
+// This is the coverage the synthetic recovery fixtures never provided: they
+// compare recovered d as an integer and never touch this crypto. Case 1 is a
+// deliberately HIGH-S signature, so it also locks the low-S normalization path.
+void test_known_answer_verify() {
+    std::cout << "-- known-answer verify/decide vectors (external oracle) --\n";
+    struct KA { const char *tag,*d,*unc,*comp,*r,*s,*sHi,*z; };
+    const KA cases[2] = {
+        {"highS",
+         "0x0c28fca386c7a227600b2fe50b7cae11ec86d3bf1fbe471be89827e19d72aa1d",
+         "0x04d0de0aaeaefad02b8bdc8a01a1b8b11c696bd3d66a2c5f10780d95b7df42645cd85228a6fb29940e858e7e55842ae2bd115d1ed7cc0e82d934e929c97648cb0a",
+         "0x02d0de0aaeaefad02b8bdc8a01a1b8b11c696bd3d66a2c5f10780d95b7df42645c",
+         "0xc1dbed1bfc44d58100bc55e23790026983a4d17b1b6acd0fd96d3a602e2318b3",
+         "0xefc9bf65a63452c9f721b8a6a693afd0be3a889e9974f3a550a5d67d946732ca",
+         "0x1036409a59cbad3608de4759596c502dfc74544815d3ac966f2c880f3bcf0e77",
+         "0x171c58425664fcbcf27ffe26d6a6e1c56bc1ca47db252f4761ac29577819d0a0"},
+        {"lowS",
+         "0xdeadbeefcafebabe0000000000000000000000000000000000000000feedface",
+         "0x04d4f4a53a5180ba7282bfe3492246bfcee5102b67d6279565ff26ed3d747c62b80ffccbf501a17cb8d3e7fc5b55df6dbc014cac71ac2121881db6e5ad8016ef92",
+         "0x02d4f4a53a5180ba7282bfe3492246bfcee5102b67d6279565ff26ed3d747c62b8",
+         "0x88427857323b5eb739cae8232e1e841b53e79c6cfc37df891d7e16f5ebd2f47f",
+         "0x6dea50fe51671b3139229207a3c563667ea2c8caee18934a1cf249c87ea74ffe",
+         "0x9215af01ae98e4cec6dd6df85c3a9c983c0c141bc1300cf1a2e014c4518ef143",
+         "0x2a23cc5c9cddbffcc4b38aef6416fff287bb69a4cdeb361f3a0d6e7a24d5b5c0"},
+    };
+    for (const auto& c : cases) {
+        mpz d(c.d), unc(c.unc), comp(c.comp), r(c.r), s(c.s), sHi(c.sHi), z(c.z);
+        std::string t = c.tag;
+        // Genuine ECDSA verification, both malleable signature forms.
+        check(Verifier::verify_ecdsa_equation(d, r, s, z),
+              t + ": real (r,s,z) verifies under d*G");
+        check(Verifier::verify_ecdsa_equation(d, r, sHi, z),
+              t + ": malleable (r,n-s,z) also verifies (low-S normalized)");
+        check(!Verifier::verify_ecdsa_equation(d + 1, r, s, z),
+              t + ": wrong d is rejected by the ECDSA equation");
+        // Pubkey gate: derive + compare, uncompressed and compressed.
+        check(utils::verify_pubkey(d, unc), t + ": d matches uncompressed pubkey");
+        check(utils::verify_pubkey(d, comp), t + ": d matches compressed pubkey");
+        check(!utils::verify_pubkey(d + 1, unc), t + ": wrong d fails the pubkey gate");
+        // Pubkey derivation known-answer.
+        check(utils::compute_pubkey(d) == unc, t + ": compute_pubkey(d) == known uncompressed");
+    }
+}
+
 void test_fork_pool() {
     std::cout << "-- fork_pool: process-isolated reduction primitive --\n";
     // 1. round-trip: child returns an mpz -> fork_reduce returns exactly it.
@@ -1862,6 +1910,8 @@ int main() {
     test_telemetry_timing();
     std::cout << "\n";
     test_ec_point_arithmetic();
+    std::cout << "\n";
+    test_known_answer_verify();
     std::cout << "\n";
     test_fork_pool();
     std::cout << "\n";

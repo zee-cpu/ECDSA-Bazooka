@@ -8,7 +8,7 @@
 // library, so any discrepancy in point_add / point_double / scalar_mult is
 // caught rather than trusted. Kept as a tiny shim so the reference comparison
 // can live in Python where the trusted library is.
-#include "secp256k1.h"
+#include "ec.h"
 #include "utils.h"
 #include <iostream>
 #include <string>

@@ -1,6 +1,6 @@
 #include "verifier.h"
 #include "utils.h"
-#include "secp256k1.h"
+#include "ec.h"
 #include <sstream>
 
 mpz Verifier::recompute_s(const mpz& d, const mpz& k, const mpz& r, const mpz& z) {
@@ -11,24 +11,11 @@ mpz Verifier::recompute_s(const mpz& d, const mpz& k, const mpz& r, const mpz& z
 }
 
 bool Verifier::verify_ecdsa_equation(const mpz& d, const mpz& r, const mpz& s, const mpz& z) {
-    if (r <= 0 || r >= SECP256K1_N || s <= 0 || s >= SECP256K1_N) return false;
-
-    mpz sinv = utils::mod_inverse(s, SECP256K1_N);
-    if (sinv == 0) return false;
-
-    mpz u1 = utils::mod_mul(z, sinv, SECP256K1_N);
-    mpz u2 = utils::mod_mul(r, sinv, SECP256K1_N);
-
-    secp256k1::Point P = secp256k1::scalar_mult(d, secp256k1::G);
-    secp256k1::Point R1 = secp256k1::scalar_mult(u1, secp256k1::G);
-    secp256k1::Point R2 = secp256k1::scalar_mult(u2, P);
-    secp256k1::Point R = secp256k1::point_add(R1, R2);
-
-    if (R.infinity) return false;
-
-    mpz rx_mod = R.x % SECP256K1_N;
-    if (rx_mod < 0) rx_mod += SECP256K1_N;
-    return rx_mod == r;
+    // Genuine ECDSA verification, delegated to libsecp256k1's secp256k1_ecdsa_verify
+    // (with low-S normalization so a valid high-S signature still verifies). P = d*G
+    // is derived fresh from the candidate, so this stays independent of any parsed
+    // PubKey field, and a wrong d satisfies it only with probability ~1/N.
+    return secp256k1::ecdsa_verify(d, r, s, z);
 }
 
 bool Verifier::verify_candidate(

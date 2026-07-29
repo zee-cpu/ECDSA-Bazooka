@@ -3,7 +3,7 @@
 #include "verifier.h"
 #include "bias_profiler.h"
 #include "utils.h"
-#include "secp256k1.h"
+#include "ec.h"
 #include "sieve_estimator.h"
 #include "sieve_config.h"
 #include "last_resort.h"

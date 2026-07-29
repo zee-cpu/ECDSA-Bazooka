@@ -10,6 +10,7 @@ find_package(PkgConfig REQUIRED)
 pkg_check_modules(GMP REQUIRED gmp)
 pkg_check_modules(GMPXX REQUIRED gmpxx)
 pkg_check_modules(FPLLL REQUIRED fplll)
+pkg_check_modules(SECP256K1 REQUIRED libsecp256k1)
 find_package(Threads REQUIRED)
 
 # Strict warnings, applied uniformly to every first-party target. Previously
@@ -33,7 +34,7 @@ add_library(ecdsa_recovery_core STATIC
     src/telemetry.cpp
     src/verifier.cpp
     src/utils.cpp
-    src/secp256k1.cpp
+    src/ec.cpp
     src/sieve_estimator.cpp
     src/sieve_config.cpp
     src/last_resort.cpp
@@ -46,12 +47,14 @@ target_include_directories(ecdsa_recovery_core PUBLIC
     ${GMP_INCLUDE_DIRS}
     ${GMPXX_INCLUDE_DIRS}
     ${FPLLL_INCLUDE_DIRS}
+    ${SECP256K1_INCLUDE_DIRS}
 )
 
 target_link_libraries(ecdsa_recovery_core PUBLIC
     ${GMP_LIBRARIES}
     ${GMPXX_LIBRARIES}
     ${FPLLL_LIBRARIES}
+    ${SECP256K1_LIBRARIES}
     Threads::Threads
 )
 
